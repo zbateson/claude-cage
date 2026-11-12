@@ -529,6 +529,7 @@ for cfg in "${config_files[@]}"; do
     fi
 done
 echo ""
+echo "  Version:       $CLAUDE_CAGE_VERSION"
 echo "  Project:       $cfg_project"
 echo "  Source:        $cfg_source"
 echo "  Mode:          $cfg_mode"

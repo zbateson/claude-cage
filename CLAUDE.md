@@ -59,7 +59,10 @@ bwrap unshares the user, PID, IPC and UTS namespaces. The user namespace maps to
 ```bash
 make        # Concatenates src/*.sh → dist/claude-cage (dependency order)
 make clean  # Remove built file
+make VERSION=v1.2.3  # Override the detected version
 ```
+
+The version lives only in git tags. `make` substitutes `git describe --tags --always --dirty` (or `unknown` without git) for `@VERSION@` in `src/header.sh`. `dist/.version` is a stamp rewritten only when that string changes, so a new tag or commit rebuilds even when no source changed. Release builds run from a `v*` tag push with a full checkout (`fetch-depth: 0`) so the tag is present. Inside the cage there are no tags, so builds there show a bare commit hash.
 
 ## Sync Mechanism
 

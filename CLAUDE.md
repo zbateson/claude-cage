@@ -339,7 +339,7 @@ bash tests/run-all.sh
 | Test File | Component | Tests |
 |-----------|-----------|-------|
 | test-helpers.sh | helpers.sh | 7 |
-| test-config.sh | config.sh | 32 |
+| test-config.sh | config.sh | 34 |
 | test-banner.sh | banner.sh | 6 |
 | test-git-clone.sh | git-clone.sh | 34 |
 | test-git-filter-stream.sh | pathspec exclude filtering | 23 |
@@ -360,7 +360,7 @@ bash tests/run-all.sh
 | test-rebuild-guard.sh | exclude-change detection, rebuild and work-dir wipe guards, stale work dirs | 9 |
 | test-clipboard.sh | clipboard config, mode resolution, go-between with stub tools | 22 |
 
-**~489 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
+**~491 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
 
 ## Documentation surfaces
 

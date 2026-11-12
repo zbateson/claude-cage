@@ -267,14 +267,20 @@ local function safe_load_config(filepath, config_handler)
     local content = f:read("*all")
     f:close()
 
+    local called = false
     local safe_env = {
-        claude_cage = config_handler,
+        claude_cage = function(tbl)
+            called = true
+            return config_handler(tbl)
+        end,
         pairs = pairs,
         ipairs = ipairs,
         type = type,
         tostring = tostring,
         tonumber = tonumber,
     }
+    local builtins = {}
+    for k in pairs(safe_env) do builtins[k] = true end
 
     local chunk, parse_err = load(content, "@" .. filepath, "t", safe_env)
     if not chunk then
@@ -284,6 +290,23 @@ local function safe_load_config(filepath, config_handler)
     local success, exec_err = pcall(chunk)
     if not success then
         return false, "Execution error: " .. tostring(exec_err)
+    end
+
+    -- Settings outside the wrapper are plain Lua globals that nothing reads
+    if not called then
+        local stray = {}
+        for k in pairs(safe_env) do
+            if not builtins[k] then table.insert(stray, tostring(k)) end
+        end
+        if #stray > 0 then
+            table.sort(stray)
+            return false, "Hold on now. This file sets " .. table.concat(stray, ", ")
+                .. " but never calls claude_cage, so none of it counts.\n"
+                .. "Wrap your settings like this:\n\n"
+                .. "    claude_cage {\n"
+                .. "        " .. stray[1] .. " = ...,\n"
+                .. "    }"
+        end
     end
 
     return true, nil

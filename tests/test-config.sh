@@ -435,6 +435,48 @@ if ! echo "$output" | grep -qi "error\|wrong\|fix"; then
 fi
 echo "  PASS: Reports Lua syntax errors"
 
+echo "Test 11b: Settings outside claude_cage { } are an error"
+setup_git_repo "$TEST_TMP/no-wrapper"
+cat > "$TEST_TMP/no-wrapper/.claude-cage" << 'EOF'
+-- forgot the wrapper
+exclude = { "forgotten" }
+EOF
+output=$(env -i PATH="/usr/bin:/bin" HOME="$TEST_TMP" \
+    CLAUDE_CAGE_CACHE="$CLAUDE_CAGE_CACHE" CLAUDE_CAGE_RUNTIME="$CLAUDE_CAGE_RUNTIME" CLAUDE_CAGE_MOUNTED_PIPE="$CLAUDE_CAGE_MOUNTED_PIPE" \
+    bash -c 'cd "$1" && "$2" --dry-run 2>&1' _ "$TEST_TMP/no-wrapper" "$CAGE_DIR/dist/claude-cage") || true
+if ! echo "$output" | grep -q "sets exclude but never calls claude_cage"; then
+    echo "FAIL: Should report the missing wrapper"
+    echo "Output was:"
+    echo "$output"
+    exit 1
+fi
+echo "  PASS: Reports settings outside the wrapper"
+
+echo "Test 11c: A comment-only config still loads"
+cat > "$TEST_TMP/no-wrapper/.claude-cage" << 'EOF'
+-- nothing here yet
+EOF
+mkdir -p "$TEST_TMP/.config/claude-cage"
+printf 'claude_cage { showBanner = false, hideConfirmationPrompt = true }\n' \
+    > "$TEST_TMP/.config/claude-cage/config"
+output=$(env -i PATH="/usr/bin:/bin" HOME="$TEST_TMP" \
+    CLAUDE_CAGE_CACHE="$CLAUDE_CAGE_CACHE" CLAUDE_CAGE_RUNTIME="$CLAUDE_CAGE_RUNTIME" CLAUDE_CAGE_MOUNTED_PIPE="$CLAUDE_CAGE_MOUNTED_PIPE" \
+    bash -c 'cd "$1" && "$2" --dry-run 2>&1' _ "$TEST_TMP/no-wrapper" "$CAGE_DIR/dist/claude-cage") || true
+rm -f "$TEST_TMP/.config/claude-cage/config"
+if echo "$output" | grep -q "never calls claude_cage\|went wrong"; then
+    echo "FAIL: Comment-only config should load"
+    echo "Output was:"
+    echo "$output"
+    exit 1
+fi
+if ! echo "$output" | grep -q "Project:"; then
+    echo "FAIL: Expected startup info"
+    echo "Output was:"
+    echo "$output"
+    exit 1
+fi
+echo "  PASS: Comment-only config loads"
+
 echo ""
 echo "=== Testing additionalMounts ==="
 

@@ -218,6 +218,14 @@ claude_cage {
 
 Arrays like `exclude`, `carry`, and `additionalMounts` combine across all levels. Scalars like `mode` get overridden — closer configs win.
 
+**Takin' back an exclude:** Your user config locks up `application-*.properties` everywhere, but this one project ain't got secrets in 'em? Put a `!` in front of the exact pattern in a later config and it's dropped:
+
+```lua
+exclude = { "!src/main/resources/application-*.properties" },
+```
+
+It has to match the earlier pattern character for character — `!*.properties` won't knock out `application-*.properties`. A typo gets you a warnin', not silence. One rule: a `.claude-cage` that's tracked in git can add excludes but can't drop 'em. That file shows up with whatever repo you cloned, and no stranger's repo gets to unlock your `.env`. Do it from your user config, an `includeIf` file, or a `.claude-cage` you keep out of git.
+
 **Directory-scoped config (`includeIf`):** Got a directory full of projects that share config? Use `includeIf` in your user config instead of scatterin' hidden files around:
 
 ```lua

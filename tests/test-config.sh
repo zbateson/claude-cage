@@ -316,6 +316,104 @@ echo "  PASS: Non-matching includeIf not loaded"
 rm -f "$TEST_TMP/.config/claude-cage/config"
 
 echo ""
+echo "=== Testing exclude removal ==="
+
+# Source the built script to test parse_config directly
+export CLAUDE_CAGE_SOURCING=1
+source "$CAGE_DIR/dist/claude-cage"
+unset CLAUDE_CAGE_SOURCING
+
+mkdir -p "$TEST_TMP/removal"
+cat > "$TEST_TMP/removal/user.config" << 'EOF'
+claude_cage {
+    exclude = { ".env", "application-*.properties", "*.log" },
+}
+EOF
+cat > "$TEST_TMP/removal/include.config" << 'EOF'
+claude_cage {
+    exclude = { "!application-*.properties", "!no-such-pattern", "extra" },
+}
+EOF
+
+echo "Test 10c: '!pattern' removes an exclude added by an earlier config"
+parse_config "removal" "$TEST_TMP/removal" \
+    "$TEST_TMP/removal/user.config" "$TEST_TMP/removal/include.config" \
+    2>"$TEST_TMP/removal/warnings"
+warnings=$(cat "$TEST_TMP/removal/warnings")
+if [ "$cfg_exclude" != ".env|*.log|extra" ]; then
+    echo "FAIL: expected '.env|*.log|extra', got '$cfg_exclude'"
+    exit 1
+fi
+echo "  PASS: Removed the inherited pattern, kept the rest"
+
+echo "Test 10d: A removal that matches nothing warns"
+if ! echo "$warnings" | grep -q '"!no-such-pattern".*don.t match'; then
+    echo "FAIL: expected a no-match warning"
+    echo "Warnings were:"
+    echo "$warnings"
+    exit 1
+fi
+if echo "$warnings" | grep -q 'application'; then
+    echo "FAIL: the matching removal should not warn"
+    echo "$warnings"
+    exit 1
+fi
+echo "  PASS: Warned about the unmatched removal only"
+
+echo "Test 10e: A git-tracked .claude-cage can't remove excludes"
+setup_git_repo "$TEST_TMP/removal/repo"
+cat > "$TEST_TMP/removal/repo/.claude-cage" << 'EOF'
+claude_cage {
+    exclude = { "!.env", "repo-exclude" },
+}
+EOF
+git -C "$TEST_TMP/removal/repo" add .claude-cage
+tracked_local_config="$TEST_TMP/removal/repo/.claude-cage"
+parse_config "repo" "$TEST_TMP/removal/repo" \
+    "$TEST_TMP/removal/user.config" "$TEST_TMP/removal/repo/.claude-cage" \
+    2>"$TEST_TMP/removal/warnings"
+tracked_local_config=""
+warnings=$(cat "$TEST_TMP/removal/warnings")
+if [ "$cfg_exclude" != ".env|application-*.properties|*.log|repo-exclude" ]; then
+    echo "FAIL: tracked config should only add, got '$cfg_exclude'"
+    exit 1
+fi
+if ! echo "$warnings" | grep -q 'tracked in git.*"!.env"'; then
+    echo "FAIL: expected a tracked-config warning"
+    echo "Warnings were:"
+    echo "$warnings"
+    exit 1
+fi
+echo "  PASS: Ignored the removal and warned"
+
+echo "Test 10f: init_config flags a tracked .claude-cage, not an untracked one"
+mkdir -p "$TEST_TMP/.config/claude-cage"
+cp "$TEST_TMP/removal/user.config" "$TEST_TMP/.config/claude-cage/config"
+output=$(env -i PATH="/usr/bin:/bin" HOME="$TEST_TMP" \
+    CLAUDE_CAGE_CACHE="$CLAUDE_CAGE_CACHE" CLAUDE_CAGE_RUNTIME="$CLAUDE_CAGE_RUNTIME" CLAUDE_CAGE_MOUNTED_PIPE="$CLAUDE_CAGE_MOUNTED_PIPE" \
+    bash -c 'cd "$1" && "$2" --dry-run 2>&1' _ "$TEST_TMP/removal/repo" "$CAGE_DIR/dist/claude-cage") || true
+if ! echo "$output" | grep -q 'tracked in git'; then
+    echo "FAIL: tracked .claude-cage should be refused"
+    echo "Output was:"
+    echo "$output"
+    exit 1
+fi
+git -C "$TEST_TMP/removal/repo" rm -q --cached .claude-cage
+output=$(env -i PATH="/usr/bin:/bin" HOME="$TEST_TMP" \
+    CLAUDE_CAGE_CACHE="$CLAUDE_CAGE_CACHE" CLAUDE_CAGE_RUNTIME="$CLAUDE_CAGE_RUNTIME" CLAUDE_CAGE_MOUNTED_PIPE="$CLAUDE_CAGE_MOUNTED_PIPE" \
+    bash -c 'cd "$1" && "$2" --dry-run 2>&1' _ "$TEST_TMP/removal/repo" "$CAGE_DIR/dist/claude-cage") || true
+if echo "$output" | grep -q 'tracked in git' \
+    || ! echo "$output" | grep -q '\[repo\] !\.env'; then
+    echo "FAIL: untracked .claude-cage should be allowed to remove"
+    echo "Output was:"
+    echo "$output"
+    exit 1
+fi
+echo "  PASS: Only the tracked .claude-cage is refused"
+rm -f "$TEST_TMP/.config/claude-cage/config"
+cd "$TEST_TMP"
+
+echo ""
 echo "=== Testing Lua syntax errors ==="
 
 echo "Test 11: Should report Lua syntax errors"

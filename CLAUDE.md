@@ -240,7 +240,7 @@ claude_cage {
 | Option | Default | Description |
 |--------|---------|-------------|
 | `launch` | `"claude"` | Command to run inside sandbox. `--launch <cmd>` overrides it for one run. |
-| `exclude` | `{}` | Patterns to exclude from intermediary |
+| `exclude` | `{}` | Patterns to exclude from intermediary. `"!pattern"` drops an exact pattern added by an earlier config file (`merge_excludes`); refused with a warning in a git-tracked `.claude-cage` (`tracked_local_config`), since a cloned repo shouldn't undo the user's excludes. Removals that match nothing also warn. Warnings travel as the last section of the Lua output, since its stderr is merged into stdout. |
 | `carry` | `{}` | Gitignored files (or dirs) copied source→work at startup. On exit, the cage hashes each entry against a startup snapshot — files compare against a single hash; directories compare per-file across the tree (also detects added/removed files). Unchanged entries are announced as skipped. Changed ones are written back to source when source's copy still matches the snapshot (the snapshot is then re-recorded from source); otherwise, or with no snapshot (attach mode), they're deposited into `.caged/carry/<display-session>/<src_path>`. Concurrent sessions can't clobber each other: the first to carry back changes source, so the rest deposit. If `createCagedDir` is off, deposits are lost and a heads-up fires at startup. String or `{ source, as/dest }` table. |
 | `mode` | `"bwrap"` | Sandbox mode: `"bwrap"` or `"docker"` |
 | `autoSync` | `true` | Real-time sync of non-active branches via named pipe |
@@ -336,7 +336,7 @@ bash tests/run-all.sh
 | Test File | Component | Tests |
 |-----------|-----------|-------|
 | test-helpers.sh | helpers.sh | 7 |
-| test-config.sh | config.sh | 28 |
+| test-config.sh | config.sh | 32 |
 | test-banner.sh | banner.sh | 6 |
 | test-git-clone.sh | git-clone.sh | 34 |
 | test-git-filter-stream.sh | pathspec exclude filtering | 23 |
@@ -357,7 +357,7 @@ bash tests/run-all.sh
 | test-rebuild-guard.sh | exclude-change detection, rebuild and work-dir wipe guards, stale work dirs | 9 |
 | test-clipboard.sh | clipboard config, mode resolution, go-between with stub tools | 22 |
 
-**~485 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
+**~489 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
 
 ## Documentation surfaces
 

@@ -99,10 +99,11 @@ parse_config() {
     done
 
     local lua_output
-    lua_output=$(lua - "$derived_project" "$config_root_real" "$config_files_str" <<'LUAEOF' 2>&1
+    lua_output=$(lua - "$derived_project" "$config_root_real" "$config_files_str" "${tracked_local_config:-}" <<'LUAEOF' 2>&1
 local derived_project = arg[1] or ""
 local config_root = arg[2] or ""
 local config_files_str = arg[3] or ""
+local tracked_config = arg[4] or ""
 
 -- Split config files string into table
 local config_files = {}
@@ -117,12 +118,8 @@ local function merge_config(base, override)
         result[k] = v
     end
     for k, v in pairs(override) do
-        if k == "exclude" and type(v) == "table" then
-            -- Merge exclude arrays
-            result.exclude = result.exclude or {}
-            for _, item in ipairs(v) do
-                table.insert(result.exclude, item)
-            end
+        if k == "exclude" then
+            -- Merged per file by merge_excludes, which needs the file path
         elseif k == "block" and type(v) == "table" then
             result.block = result.block or {}
             for subkey, subval in pairs(v) do
@@ -215,6 +212,10 @@ local function get_source_name(filepath)
     end
 end
 
+local function is_removal(item)
+    return type(item) == "string" and item:match("^!(.+)$")
+end
+
 local function track_excludes(filepath, cfg)
     if cfg.exclude and type(cfg.exclude) == "table" then
         local name = get_source_name(filepath)
@@ -222,7 +223,39 @@ local function track_excludes(filepath, cfg)
             sources[filepath] = { name = name, path = filepath, excludes = {} }
         end
         for _, item in ipairs(cfg.exclude) do
-            table.insert(sources[filepath].excludes, item)
+            if not (is_removal(item) and filepath == tracked_config) then
+                table.insert(sources[filepath].excludes, item)
+            end
+        end
+    end
+end
+
+local warnings = {}
+
+-- "!pattern" drops that exact pattern if an earlier file added it. A tracked
+-- .claude-cage comes with whatever repo was cloned, so it can only add.
+local function merge_excludes(list, items, filepath)
+    if type(items) ~= "table" then return end
+    for _, item in ipairs(items) do
+        local pattern = is_removal(item)
+        if not pattern then
+            table.insert(list, item)
+        elseif filepath == tracked_config then
+            table.insert(warnings, "Hold on. " .. filepath .. " is tracked in git, "
+                .. "so it don't get to drop excludes. Ignorin' \"!" .. pattern
+                .. "\" - put it in your user config or an includeIf file.")
+        else
+            local removed = false
+            for j = #list, 1, -1 do
+                if list[j] == pattern then
+                    table.remove(list, j)
+                    removed = true
+                end
+            end
+            if not removed then
+                table.insert(warnings, "Heads up: \"!" .. pattern .. "\" in "
+                    .. filepath .. " don't match any exclude from an earlier config.")
+            end
         end
     end
 end
@@ -283,6 +316,7 @@ local function check_clipboard(cfg)
 end
 
 -- Load configs in order (system, user, includeIf matches, local)
+local config_sources = {}
 for _, filepath in ipairs(config_files) do
     local f = io.open(filepath, "r")
     if f then
@@ -294,6 +328,7 @@ for _, filepath in ipairs(config_files) do
             os.exit(1)
         end
         for i = before_count + 1, #configs do
+            config_sources[i] = filepath
             track_excludes(filepath, configs[i])
             local cb_err = check_clipboard(configs[i])
             if cb_err then
@@ -306,8 +341,10 @@ end
 
 -- Merge all configs
 local config = {}
-for _, cfg in ipairs(configs) do
+local exclude = {}
+for i, cfg in ipairs(configs) do
     config = merge_config(config, cfg)
+    merge_excludes(exclude, cfg.exclude, config_sources[i])
 end
 
 -- Project name is the current directory name
@@ -363,9 +400,6 @@ local docker_packages = docker.packages
 
 -- Launch command (what to run inside sandbox)
 local launch = config.launch or "claude"
-
--- Get exclude list
-local exclude = config.exclude or {}
 
 -- Network rules
 local allow = config.allow or {}
@@ -490,6 +524,11 @@ print(#mount_entries)
 for _, entry in ipairs(mount_entries) do
     print(entry)
 end
+
+print(#warnings)
+for _, line in ipairs(warnings) do
+    print(line)
+end
 LUAEOF
 )
     local lua_exit_code=$?
@@ -567,7 +606,18 @@ LUAEOF
             read -r line
             cfg_mounts+=("$line")
         done
+        read -r cfg_warning_count
+        cfg_warnings=()
+        for ((i=0; i<cfg_warning_count; i++)); do
+            read -r line
+            cfg_warnings+=("$line")
+        done
     } <<< "$lua_output"
+
+    local warning
+    for warning in "${cfg_warnings[@]}"; do
+        echo -e "${_yellow}${warning}${_reset}" >&2
+    done
 
     # Replace EMPTY placeholder with empty string
     # Use || true to prevent set -e from triggering on false conditions
@@ -605,8 +655,12 @@ init_config() {
     local_config=""
     local git_root
     git_root=$(git -C "$config_root_real" rev-parse --show-toplevel 2>/dev/null) || true
+    tracked_local_config=""
     if [ -n "$git_root" ] && [ -f "$git_root/.claude-cage" ]; then
         local_config="$git_root/.claude-cage"
+        if git -C "$git_root" ls-files --error-unmatch .claude-cage >/dev/null 2>&1; then
+            tracked_local_config="$local_config"
+        fi
     fi
 
     # Resolve includeIf entries from system and user configs

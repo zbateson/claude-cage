@@ -29,6 +29,11 @@ claude_cage {
     -- =========================================================================
     -- Files matching these patterns are excluded during fast-export.
     -- They never enter the cage - not in files, not in git history.
+    --
+    -- "!pattern" drops that exact pattern if an earlier config (system, user,
+    -- includeIf) added it, e.g. "!application-*.properties". Ignored, with a
+    -- warning, when this file is tracked in git: a cloned repo shouldn't be
+    -- able to undo your excludes.
 
     exclude = {
         ".env",

@@ -57,7 +57,8 @@ claude_cage {
     -- =========================================================================
     -- PERSONAL FILE EXCLUSIONS
     -- =========================================================================
-    -- These are merged with system and project excludes
+    -- These are merged with system and project excludes. "!pattern" drops an
+    -- exact pattern the system config added, e.g. "!vendor".
 
     exclude = {
         ".env",

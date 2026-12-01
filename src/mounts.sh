@@ -3,7 +3,8 @@
 # ============================================================================
 
 # Enumerate project directories for mounting
-# Scans session work root for .git dirs to discover cross-project work dirs.
+# Scans the session's work/ and scoped/ trees for .git dirs to discover
+# cross-project work dirs.
 # Populates global arrays: CAGE_WORK_PROJECTS and CAGE_INTERMEDIARY_PROJECTS
 # Each entry is "source_path|container_path"
 #
@@ -57,55 +58,49 @@ enumerate_projects() {
     CAGE_WORK_PROJECTS+=("$mount_src|$mount_dest")
     CAGE_INTERMEDIARY_PROJECTS+=("$intermediary_dir|$mount_dest")
 
-    # Track seen mount destinations to avoid duplicates (two scopes for same git root)
+    # Two scopes of one git root share a single work mount, but each still
+    # needs its own intermediary mount.
     local -A seen_mount_dests=()
+    local -A seen_bares=()
     seen_mount_dests["$mount_dest"]=1
+    seen_bares["$intermediary_dir"]=1
 
-    # Find other projects by scanning session work root for .git dirs
-    [ -d "$session_work_root" ] || return 0
-    while IFS= read -r git_dir; do
-        local other_work="${git_dir%/.git}"
-        # Derive source path by stripping session_work_root prefix
-        local orig_path="${other_work#"$session_work_root"}"
-        [ "$orig_path" = "$project_path" ] && continue
+    # Find other projects in both the unscoped and the scoped work trees
+    local scoped_work_root="${session_work_root%/work}/scoped"
+    local tree_root
+    for tree_root in "$session_work_root" "$scoped_work_root"; do
+        [ -d "$tree_root" ] || continue
+        while IFS= read -r git_dir; do
+            local other_work="${git_dir%/.git}"
+            local orig_path="${other_work#"$tree_root"}"
+            [ "$orig_path" = "$project_path" ] && continue
 
-        # Get the intermediary dir from work dir's remote.origin.url
-        local remote_url
-        remote_url=$(git -C "$other_work" config --get remote.origin.url 2>/dev/null) || continue
-        # Strip /run prefix (intermediaries are mounted at /run<intermediary_path>)
-        local other_bare="${remote_url#/run}"
+            # Intermediaries are mounted at /run<intermediary_path>
+            local remote_url
+            remote_url=$(git -C "$other_work" config --get remote.origin.url 2>/dev/null) || continue
+            local other_bare="${remote_url#/run}"
 
-        # Read scope metadata from the work dir
-        local other_sp=""
-        [ -f "$other_work/.git/claude-cage-scope-path" ] && \
-            other_sp=$(cat "$other_work/.git/claude-cage-scope-path")
-
-        # Determine mount destination (scope-aware: mount at git root)
-        local other_mount_dest="$orig_path"
-        local other_mount_src="$session_work_root$orig_path"
-        if [ -n "$other_sp" ]; then
-            local other_gr=""
-            if [ -d "$other_bare" ]; then
-                local other_gr_file="$other_bare/claude-cage-git-root"
-                [ -f "$other_gr_file" ] && other_gr=$(cat "$other_gr_file")
+            # Scoped work dirs are mounted at their git root
+            local other_sp=""
+            [ -f "$other_work/.git/claude-cage-scope-path" ] && \
+                other_sp=$(cat "$other_work/.git/claude-cage-scope-path")
+            local other_mount_dest="$orig_path"
+            if [ -n "$other_sp" ]; then
+                other_mount_dest="${orig_path%"/$other_sp"}"
             fi
-            if [ -n "$other_gr" ]; then
-                other_mount_dest="$other_gr"
-                other_mount_src="$session_work_root$other_gr"
+
+            if [ -d "$other_bare/objects" ] && [ -z "${seen_bares[$other_bare]+_}" ]; then
+                seen_bares["$other_bare"]=1
+                CAGE_INTERMEDIARY_PROJECTS+=("$other_bare|$other_mount_dest")
             fi
-        fi
 
-        # Skip if we'd duplicate a mount destination
-        if [ -n "${seen_mount_dests[$other_mount_dest]+_}" ]; then
-            continue
-        fi
-        seen_mount_dests["$other_mount_dest"]=1
-
-        CAGE_WORK_PROJECTS+=("$other_mount_src|$other_mount_dest")
-        if [ -d "$other_bare/objects" ]; then
-            CAGE_INTERMEDIARY_PROJECTS+=("$other_bare|$other_mount_dest")
-        fi
-    done < <(find "$session_work_root" -name ".git" -type d 2>/dev/null)
+            if [ -n "${seen_mount_dests[$other_mount_dest]+_}" ]; then
+                continue
+            fi
+            seen_mount_dests["$other_mount_dest"]=1
+            CAGE_WORK_PROJECTS+=("$tree_root$other_mount_dest|$other_mount_dest")
+        done < <(find "$tree_root" -name ".git" -type d -prune 2>/dev/null)
+    done
 }
 
 # Build mount specifications for the sandbox

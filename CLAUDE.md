@@ -97,7 +97,7 @@ Display layer: every user-facing surface (`Joinin'…`, dirty prompt, `claude-ca
 
 **Cleanup contract.** Default's work dir is preserved on clean exit for reuse next time (existing match-clean tear-down still applies for dirty-matching-source). Alternates are ephemeral: clean exit (or dirty-matching-source) tears the whole alternate session dir down — runtime PID dir, log file, and `.caged` sidecar — so the slot is immediately recyclable. A dirty alternate is left for the next startup's prompt.
 
-**Mount layering.** `enumerate_projects` scans `$CACHE/sessions/default/work` for cross-project visibility regardless of which session we're actually in (see `get_default_work_root`). When in an alternate, the alternate's own `work_dir` is the first `CAGE_WORK_PROJECTS` entry and wins for its own `project_path`; other projects come from `default`'s tree. When in `default`, the scan trivially produces the same set.
+**Mount layering.** `enumerate_projects` scans `$CACHE/sessions/default/work` and `$CACHE/sessions/default/scoped` for cross-project visibility (scoped work dirs mount at their git root, one mount per root, with every scope's intermediary mounted) regardless of which session we're actually in (see `get_default_work_root`). When in an alternate, the alternate's own `work_dir` is the first `CAGE_WORK_PROJECTS` entry and wins for its own `project_path`; other projects come from `default`'s tree. When in `default`, the scan trivially produces the same set.
 
 **`isolated = true`** opts a project into its own dedicated session at `$CACHE/sessions/<project-key>-isolated/`. The user-facing label is `isolated`. Key properties:
 
@@ -353,14 +353,14 @@ bash tests/run-all.sh
 | test-direct-mount.sh | direct mount mode | 8 |
 | test-scoped.sh | scoped intermediary | 71 |
 | test-session-log.sh | per-session logging | 17 |
-| test-cross-session.sh | cross-project session sharing | 11 |
+| test-cross-session.sh | cross-project session sharing | 12 |
 | test-subdir-routing.sh | subdir auto-routing | 13 |
 | test-session-naming.sh | session naming + allocation | 19 |
 | test-launch.sh | --launch, passthrough quoting, add/remove-launcher, launcher completions | 27 |
 | test-rebuild-guard.sh | exclude-change detection, rebuild and work-dir wipe guards, stale work dirs | 9 |
 | test-clipboard.sh | clipboard config, mode resolution, go-between with stub tools | 22 |
 
-**~496 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
+**~497 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
 
 ## Documentation surfaces
 

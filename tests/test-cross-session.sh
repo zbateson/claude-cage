@@ -225,6 +225,43 @@ if [ ${#CAGE_INTERMEDIARY_PROJECTS[@]} -lt 2 ]; then
 fi
 echo "  PASS: Both intermediaries discovered"
 
+echo "Test 19: enumerate_projects mounts other projects' scoped cages"
+MONO="$TEST_TMP/mono"
+mkdir -p "$MONO/svc1" "$MONO/svc2"
+git -C "$MONO" init -q
+git -C "$MONO" config user.email "test@test.com"
+git -C "$MONO" config user.name "Test"
+echo "1" > "$MONO/svc1/a.txt"
+echo "2" > "$MONO/svc2/b.txt"
+git -C "$MONO" add -A
+git -C "$MONO" commit -q -m "Initial"
+create_intermediary_clone "$MONO/svc1" "svc1" >/dev/null 2>&1
+create_intermediary_clone "$MONO/svc2" "svc2" >/dev/null 2>&1
+SCOPED_ROOT="$CLAUDE_CAGE_CACHE/sessions/$CROSS_SID/scoped"
+
+enumerate_projects "$SWR" "$CLAUDE_CAGE_CACHE/intermediary" "$WORK_A" "$IDIR_A" "$PROJECT_A"
+
+mono_mounts=0
+for e in "${CAGE_WORK_PROJECTS[@]}"; do
+    if [ "$e" = "$SCOPED_ROOT$MONO|$MONO" ]; then
+        mono_mounts=$((mono_mounts + 1))
+    fi
+done
+if [ "$mono_mounts" -ne 1 ]; then
+    echo "FAIL: Expected one work mount of $SCOPED_ROOT$MONO at $MONO"
+    for e in "${CAGE_WORK_PROJECTS[@]}"; do echo "  $e"; done
+    exit 1
+fi
+for scope in svc1 svc2; do
+    idir=$(get_scoped_intermediary_path "$MONO/$scope" "$scope")
+    if ! printf '%s\n' "${CAGE_INTERMEDIARY_PROJECTS[@]}" | grep -qxF "$idir|$MONO"; then
+        echo "FAIL: Intermediary for $scope should be mounted"
+        for e in "${CAGE_INTERMEDIARY_PROJECTS[@]}"; do echo "  $e"; done
+        exit 1
+    fi
+done
+echo "  PASS: Scoped cages share one git-root mount, each origin mounted"
+
 # ============================================================================
 echo ""
 echo "=== Testing shared session cleanup ==="

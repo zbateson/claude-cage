@@ -316,7 +316,7 @@ Array options (`exclude`, `carry`, `allow`, `block`, `additionalMounts`, `docker
         └── scoped/<git-root>/<scope>/
 
 $XDG_RUNTIME_DIR/claude-cage/
-├── pipes/<session-id>/<project-path>     # Named pipe
+├── pipes/<session-id>/<project-key>      # Named pipe (<basename>-<6hex>)
 └── sessions/<session-id>/<pid>            # Session tracking (content = source_dir)
 
 project/.git/hooks/
@@ -343,7 +343,7 @@ bash tests/run-all.sh
 | test-banner.sh | banner.sh | 6 |
 | test-git-clone.sh | git-clone.sh | 34 |
 | test-git-filter-stream.sh | pathspec exclude filtering | 23 |
-| test-git-hooks.sh | git-hooks.sh | 34 |
+| test-git-hooks.sh | git-hooks.sh | 35 |
 | test-git-patches.sh | git-patches.sh | 13 |
 | test-git-sync.sh | git-sync.sh | 93 |
 | test-network.sh | network.sh | 1 |
@@ -360,7 +360,7 @@ bash tests/run-all.sh
 | test-rebuild-guard.sh | exclude-change detection, rebuild and work-dir wipe guards, stale work dirs | 9 |
 | test-clipboard.sh | clipboard config, mode resolution, go-between with stub tools | 22 |
 
-**~492 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
+**~493 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
 
 ## Documentation surfaces
 

@@ -1123,4 +1123,20 @@ echo "  PASS: missing marks files were created and the commit synced"
 cleanup_source_hooks "$EMPTY25_SRC"
 
 echo ""
+echo "Test 26: Pipes for a repo and its subdir can both exist"
+NEST_ROOT="$TEST_TMP/nested-pipes"
+outer_pipe=$(get_pipe_path "$NEST_ROOT")
+inner_pipe=$(get_pipe_path "$NEST_ROOT/sub")
+setup_pipe "$inner_pipe" >/dev/null 2>&1
+setup_pipe "$outer_pipe" >/dev/null 2>&1
+if [ ! -p "$outer_pipe" ] || [ ! -p "$inner_pipe" ]; then
+    echo "FAIL: Both pipes should exist"
+    echo "  Outer: $outer_pipe"
+    echo "  Inner: $inner_pipe"
+    exit 1
+fi
+echo "  PASS: Nested source paths get separate pipes"
+rm -f "$outer_pipe" "$inner_pipe"
+
+echo ""
 echo "=== All git-hooks tests passed! ==="

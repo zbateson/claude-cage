@@ -231,11 +231,12 @@ get_exclude_hash_path() {
 }
 
 # Get the pipe path for a source directory
-# Uses CLAUDE_CAGE_SESSION if set
+# Uses CLAUDE_CAGE_SESSION if set. Flat per-project name: a path-shaped one
+# turns a repo's pipe into a directory once a scoped subdir gets its own.
 get_pipe_path() {
     local source_dir="$1"
     local session_id="${CLAUDE_CAGE_SESSION:-default}"
-    echo "$CLAUDE_CAGE_RUNTIME/pipes/$session_id$source_dir"
+    echo "$CLAUDE_CAGE_RUNTIME/pipes/$session_id/$(get_project_key "$source_dir")"
 }
 
 # Get the session work root directory (contains all projects for a session)

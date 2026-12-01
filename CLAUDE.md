@@ -163,7 +163,7 @@ Independent of `syncActiveBranch`. When `bringDirty = true` (or `--with-dirty` i
 
 ### Subdir Auto-Routing
 
-When `claude-cage` is invoked from a subdir of a git repo without `--scoped`, `main.sh` detects the situation (via `git rev-parse --show-toplevel`) and either silently routes `cfg_source` to the git root or prompts. The route-vs-prompt decision is driven by `is_caged_repo` (`src/git-clone.sh`), which returns true on any of: `.claude-cage` config at the root, an existing `$CACHE/intermediary$git_root/`, or a `repos.list` entry. The relative subpath is stashed in `cage_start_subdir`, which `run_in_bwrap` / `run_in_docker` append to `project_path` for `--chdir` / `-w`, so the shell starts at the original invocation cwd inside the cage. Non-interactive invocations from a fresh subdir exit with a hint rather than guessing intent.
+When `claude-cage` is invoked from a subdir of a git repo without `--scoped`, `main.sh` detects the situation (via `git rev-parse --show-toplevel`) and either routes silently or prompts. With no unscoped intermediary, `find_covering_scope` (`src/git-clone.sh`) looks for the longest `repos.list` scope with a live scoped intermediary that contains the subdir; if one exists, `cfg_source` becomes `<git_root>/<scope>`, `cli_scoped` is set and the rest of the path goes into `cage_start_subdir`, so a scoped choice from the first-run prompt sticks. Otherwise `is_caged_repo` decides whether to route to the git root: `.claude-cage` config at the root, an existing `$CACHE/intermediary$git_root/`, or a root (empty) `repos.list` entry. Scoped entries don't count, since they say nothing about the rest of the repo. The relative subpath is stashed in `cage_start_subdir`, which `run_in_bwrap` / `run_in_docker` append to `project_path` for `--chdir` / `-w`, so the shell starts at the original invocation cwd inside the cage. Non-interactive invocations from a fresh subdir exit with a hint rather than guessing intent.
 
 ### Dirty-Session Context Block
 
@@ -354,13 +354,13 @@ bash tests/run-all.sh
 | test-scoped.sh | scoped intermediary | 71 |
 | test-session-log.sh | per-session logging | 17 |
 | test-cross-session.sh | cross-project session sharing | 11 |
-| test-subdir-routing.sh | subdir auto-routing | 10 |
+| test-subdir-routing.sh | subdir auto-routing | 13 |
 | test-session-naming.sh | session naming + allocation | 19 |
 | test-launch.sh | --launch, passthrough quoting, add/remove-launcher, launcher completions | 27 |
 | test-rebuild-guard.sh | exclude-change detection, rebuild and work-dir wipe guards, stale work dirs | 9 |
 | test-clipboard.sh | clipboard config, mode resolution, go-between with stub tools | 22 |
 
-**~493 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
+**~496 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
 
 ## Documentation surfaces
 

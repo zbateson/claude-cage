@@ -757,7 +757,7 @@ cd ~/myrepo/services/auth
 claude-cage     # cage is rooted at ~/myrepo, shell starts in services/auth
 ```
 
-First time you run claude-cage from a subdir of a fresh repo, you'll get a quick prompt askin' whether you want the whole repo or a scoped run; once the repo's caged (config, cache, anything), the default just kicks in silently.
+First time you run claude-cage from a subdir of a fresh repo, you'll get a quick prompt askin' whether you want the whole repo or a scoped run. After that I remember your answer: pick scoped, and every later run from that subdir (or anywhere under it) goes back into the same scoped cage. Pick the whole repo, or put a `.claude-cage` at the root, and the whole-repo default kicks in silently. A scoped cage somewhere else in the repo doesn't count, so a fresh subdir still gets the prompt.
 
 ### Slimmin' Down with --scoped
 

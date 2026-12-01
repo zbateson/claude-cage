@@ -202,7 +202,18 @@ if [ "$direct_mount_mode" = false ] \
     _detected_git_root=$(get_git_root "$cfg_source")
     if [ -n "$_detected_git_root" ] && [ "$_detected_git_root" != "$cfg_source" ]; then
         _detected_subdir=$(get_scope_path "$cfg_source")
-        if is_caged_repo "$_detected_git_root"; then
+        _covering_scope=""
+        if [ ! -d "$CLAUDE_CAGE_CACHE/intermediary$_detected_git_root" ]; then
+            _covering_scope=$(find_covering_scope "$_detected_git_root" "$_detected_subdir") || true
+        fi
+        if [ -n "$_covering_scope" ]; then
+            echo "Scoped cage detected for $_covering_scope/ — startin' it up."
+            cfg_source="$_detected_git_root/$_covering_scope"
+            cli_scoped=true
+            if [ "$_detected_subdir" != "$_covering_scope" ]; then
+                cage_start_subdir="${_detected_subdir#"$_covering_scope/"}"
+            fi
+        elif is_caged_repo "$_detected_git_root"; then
             echo "Caged repo detected at $_detected_git_root — startin' the cage there, droppin' you into $_detected_subdir/ inside."
             cfg_source="$_detected_git_root"
             cage_start_subdir="$_detected_subdir"

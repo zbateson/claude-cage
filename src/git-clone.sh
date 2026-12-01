@@ -310,8 +310,26 @@ is_caged_repo() {
     [ -d "$CLAUDE_CAGE_CACHE/intermediary$git_root" ] && return 0
     local repos_file
     repos_file=$(get_repos_list_path "$git_root" 2>/dev/null) || return 1
-    [ -f "$repos_file" ] && return 0
+    # Only a root entry counts: scoped entries say nothing about the rest
+    [ -f "$repos_file" ] && grep -q '^$' "$repos_file" && return 0
     return 1
+}
+
+# Longest registered scope (with a live intermediary) containing subdir.
+# Arguments: $1 = git root, $2 = subdir relative to git root
+find_covering_scope() {
+    local git_root="$1"
+    local subdir="$2"
+    local scope best=""
+    while IFS= read -r scope; do
+        [ -n "$scope" ] || continue
+        if [ "$subdir" = "$scope" ] || [[ "$subdir" == "$scope/"* ]]; then
+            [ -d "$(get_scoped_intermediary_path "$git_root" "$scope")" ] || continue
+            [ "${#scope}" -gt "${#best}" ] && best="$scope"
+        fi
+    done < <(repos_list_scopes "$git_root" 2>/dev/null)
+    [ -n "$best" ] || return 1
+    echo "$best"
 }
 
 # Get the relative path from git root to source directory (scope path)

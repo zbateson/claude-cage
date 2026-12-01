@@ -88,16 +88,21 @@ fi
 rm -rf "$CLAUDE_CAGE_CACHE/intermediary$TEST_TMP/fresh-repo"
 echo "  PASS: intermediary cache qualifies as caged"
 
-echo "Test 4: is_caged_repo returns true when repos.list entry exists"
+echo "Test 4: is_caged_repo counts a root repos.list entry, not a scoped one"
 mkdir -p "$CLAUDE_CAGE_CACHE/repos"
 _root_hash=$(get_git_root_hash "$TEST_TMP/fresh-repo")
-touch "$CLAUDE_CAGE_CACHE/repos/$_root_hash"
+echo "some/scope" > "$CLAUDE_CAGE_CACHE/repos/$_root_hash"
+if is_caged_repo "$TEST_TMP/fresh-repo"; then
+    echo "FAIL: a scoped-only repos.list shouldn't make the whole repo caged"
+    exit 1
+fi
+echo "" >> "$CLAUDE_CAGE_CACHE/repos/$_root_hash"
 if ! is_caged_repo "$TEST_TMP/fresh-repo"; then
-    echo "FAIL: should be caged when repos.list exists"
+    echo "FAIL: should be caged when repos.list has a root entry"
     exit 1
 fi
 rm -rf "$CLAUDE_CAGE_CACHE/repos"
-echo "  PASS: repos.list qualifies as caged"
+echo "  PASS: only a root repos.list entry qualifies as caged"
 
 echo "Test 5: is_caged_repo returns false when no signals after cleanup"
 if is_caged_repo "$TEST_TMP/fresh-repo"; then
@@ -105,6 +110,30 @@ if is_caged_repo "$TEST_TMP/fresh-repo"; then
     exit 1
 fi
 echo "  PASS: no signals → not caged"
+
+echo "Test 5b: find_covering_scope picks the registered scope holding a subdir"
+mkdir -p "$TEST_TMP/scoped-repo/svc/deep"
+cd "$TEST_TMP/scoped-repo"
+git init -q
+git config user.email "test@test.com"
+git config user.name "Test"
+echo "svc" > svc/deep/file.txt
+echo "root" > root.txt
+git add . && git commit -q -m "Initial"
+create_intermediary_clone "$TEST_TMP/scoped-repo/svc" "svc" >/dev/null 2>&1
+if [ "$(find_covering_scope "$TEST_TMP/scoped-repo" "svc/deep")" != "svc" ]; then
+    echo "FAIL: svc/deep should be covered by scope svc"
+    exit 1
+fi
+if find_covering_scope "$TEST_TMP/scoped-repo" "svcx" >/dev/null; then
+    echo "FAIL: svcx is not inside scope svc"
+    exit 1
+fi
+if is_caged_repo "$TEST_TMP/scoped-repo"; then
+    echo "FAIL: a scoped intermediary alone shouldn't cage the whole repo"
+    exit 1
+fi
+echo "  PASS: covering scope found, whole repo not treated as caged"
 
 # ============================================================================
 # End-to-end: caged subdir silently routes to git root
@@ -230,6 +259,34 @@ if command -v bwrap >/dev/null 2>&1; then
     echo "  PASS: at git root → no auto-routing message"
 else
     echo "  SKIP: bwrap not installed"
+fi
+
+echo ""
+echo "Test 11: Subdir inside a scoped cage restarts that scoped cage"
+output=$(env -i PATH="/usr/bin:/bin" HOME="$TEST_TMP" XDG_CONFIG_HOME="$TEST_TMP/.config" \
+    CLAUDE_CAGE_CACHE="$CLAUDE_CAGE_CACHE" CLAUDE_CAGE_RUNTIME="$CLAUDE_CAGE_RUNTIME" CLAUDE_CAGE_MOUNTED_PIPE="$CLAUDE_CAGE_MOUNTED_PIPE" \
+    bash -c 'cd "$1" && "$2" --test --dry-run 2>&1' _ "$TEST_TMP/scoped-repo/svc/deep" "$CAGE_DIR/dist/claude-cage" < /dev/null || true)
+if ! echo "$output" | grep -q "Scoped cage detected for svc/"; then
+    echo "FAIL: Should route to the existing scoped cage"
+    echo "Output was:"
+    echo "$output"
+    exit 1
+fi
+if echo "$output" | grep -q "Caged repo detected"; then
+    echo "FAIL: Should not route to the whole repo"
+    echo "Output was:"
+    echo "$output"
+    exit 1
+fi
+echo "  PASS: routed to scope svc"
+if command -v bwrap >/dev/null 2>&1; then
+    if ! echo "$output" | grep -q "\-\-chdir $TEST_TMP/scoped-repo/svc/deep"; then
+        echo "FAIL: --chdir should land in svc/deep"
+        echo "Output was:"
+        echo "$output"
+        exit 1
+    fi
+    echo "  PASS: --chdir lands in the original subdir"
 fi
 
 echo ""

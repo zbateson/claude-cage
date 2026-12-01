@@ -231,6 +231,7 @@ claude_cage {
 
     -- git = {
     --     historyDepth = 50,       -- First-parent depth on default branch (default: 50)
+    --                              -- (scoped: counts commits touching the scope)
     --     defaultBranch = "auto",  -- Branch for history anchoring: "auto" or explicit name
     --     scoped = false,          -- Scope intermediary to CWD subdirectory (same as --scoped)
     --     blockForceAdd = true,    -- Block commits with force-added gitignored files

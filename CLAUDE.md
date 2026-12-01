@@ -263,7 +263,7 @@ claude_cage {
 | `bwrap.maskPaths` | *(see below)* | Sensitive host paths masked (dirs→tmpfs, files→/dev/null) |
 | `docker.image` | `"node:lts-slim"` | Docker image (docker mode only) |
 | `docker.packages` | `{"curl", "iputils-ping"}` | Packages to install in Docker container |
-| `git.historyDepth` | `50` | First-parent depth on default branch |
+| `git.historyDepth` | `50` | First-parent depth on default branch. Scoped runs count only commits touching the scope, so a quiet subdir still exports. |
 | `git.defaultBranch` | `"auto"` | Branch for history anchoring |
 | `git.blockForceAdd` | `true` | Block commits with force-added gitignored files |
 
@@ -351,7 +351,7 @@ bash tests/run-all.sh
 | test-docker.sh | docker.sh, clipboard mounts | 19 |
 | test-clean.sh | clean commands | 16 |
 | test-direct-mount.sh | direct mount mode | 8 |
-| test-scoped.sh | scoped intermediary | 70 |
+| test-scoped.sh | scoped intermediary | 71 |
 | test-session-log.sh | per-session logging | 17 |
 | test-cross-session.sh | cross-project session sharing | 11 |
 | test-subdir-routing.sh | subdir auto-routing | 10 |
@@ -360,7 +360,7 @@ bash tests/run-all.sh
 | test-rebuild-guard.sh | exclude-change detection, rebuild and work-dir wipe guards, stale work dirs | 9 |
 | test-clipboard.sh | clipboard config, mode resolution, go-between with stub tools | 22 |
 
-**~491 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
+**~492 assertions across 21 files.** bwrap tests skipped if user namespaces unavailable.
 
 ## Documentation surfaces
 

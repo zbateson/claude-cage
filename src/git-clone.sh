@@ -2225,6 +2225,18 @@ create_intermediary_clone() {
             range_base=$(git -C "$source_dir" rev-parse "${default_branch}~${history_depth}" 2>/dev/null) || \
                 range_base=$(git -C "$source_dir" rev-list --max-parents=0 HEAD 2>/dev/null | tail -1)
 
+            # Scoped: count depth in commits touching the scope, or a scope
+            # untouched in the last N branch commits would export nothing.
+            if [ -n "$scope_path" ]; then
+                local oldest_in_scope
+                oldest_in_scope=$(git -C "$export_dir" rev-list --first-parent \
+                    -n "$history_depth" "$default_branch" -- "$scope_path/" 2>/dev/null | tail -1)
+                if [ -n "$oldest_in_scope" ]; then
+                    range_base=$(git -C "$source_dir" rev-parse --verify -q "${oldest_in_scope}^") || \
+                        range_base="$oldest_in_scope"
+                fi
+            fi
+
             # Widen to include merge-base of current branch if needed
             if [ "$source_branch" != "$default_branch" ]; then
                 local merge_base

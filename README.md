@@ -200,6 +200,7 @@ claude_cage {
     -- Git options
     git = {
         historyDepth = 50,       -- First-parent commits on default branch (default: 50)
+                                 -- (scoped: counts commits touching the scope)
         blockForceAdd = true,    -- Block force-added gitignored files (default: true)
     },
 }

@@ -470,8 +470,9 @@ for entry in "${CAGE_WORK_PROJECTS[@]}"; do
     IFS='|' read -r proj_dir mount_path <<< "$entry"
     if [ "$mount_path" = "$GIT_ROOT" ]; then
         found_root_mount=true
-        # Mount source should be session_work_root + git_root (parent of work dir)
-        expected_src="$session_work_root$GIT_ROOT"
+        # Mount source is the work dir's git-root-level parent in scoped/
+        expected_src="$(get_scoped_work_path "$SOURCE_API" "services/api")"
+        expected_src="${expected_src%/services/api}"
         if [ "$proj_dir" = "$expected_src" ]; then
             found_correct_src=true
         fi
@@ -486,7 +487,7 @@ if [ "$found_root_mount" != true ]; then
 fi
 echo "  PASS: Scoped work mounts at git root"
 if [ "$found_correct_src" != true ]; then
-    echo "FAIL: Mount source should be session_work_root + git_root"
+    echo "FAIL: Mount source should be the scoped work dir's git-root parent"
     echo "  Expected: $expected_src"
     echo "  Work projects:"
     printf '    %s\n' "${CAGE_WORK_PROJECTS[@]}"
@@ -1552,6 +1553,35 @@ if [ "$normal_rc" -ne 0 ]; then
     exit 1
 fi
 echo "  PASS: Normal commits still work"
+
+echo ""
+echo "Test 42: Scope untouched in the last historyDepth commits still exports"
+DEPTH_REPO="$TEST_TMP/depthrepo"
+mkdir -p "$DEPTH_REPO/quiet" "$DEPTH_REPO/busy"
+cd "$DEPTH_REPO"
+git init -q
+git config user.email "test@test.com"
+git config user.name "Test"
+echo "quiet v1" > quiet/a.txt
+git add -A && git commit -qm "Quiet scope"
+for i in 1 2 3 4 5; do
+    echo "$i" > busy/b.txt
+    git add -A && git commit -qm "Busy $i"
+done
+CLAUDE_CAGE_SESSION="test-depth"
+cfg_git_historyDepth=3 create_intermediary_clone "$DEPTH_REPO/quiet" "quiet" >/dev/null 2>&1
+depth_idir=$(get_scoped_intermediary_path "$DEPTH_REPO/quiet" "quiet")
+depth_count=$(git -C "$depth_idir" rev-list --all --count 2>/dev/null || echo 0)
+if [ "$depth_count" -lt 1 ]; then
+    echo "FAIL: Scoped intermediary should hold the scope's last commit"
+    exit 1
+fi
+depth_work=$(get_scoped_work_path "$DEPTH_REPO/quiet" "quiet")
+if [ "$(cat "$depth_work/a.txt" 2>/dev/null)" != "quiet v1" ]; then
+    echo "FAIL: Scoped work dir should contain a.txt"
+    exit 1
+fi
+echo "  PASS: Scope history exported despite busy branch"
 
 echo ""
 echo "=== All scoped tests passed! ==="

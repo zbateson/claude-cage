@@ -32,8 +32,8 @@ enumerate_projects() {
     # Determine mount destination for current project.
     # When scoped, mount at git root so the user sees empty parent dirs above
     # the scope with no .git — the work dir (with .git) lives at scope_path
-    # inside the mount.  Mount source is the git-root-level parent directory
-    # (automatically created by git clone when creating the nested work dir).
+    # inside the mount.  Mount source is the work dir's git-root-level parent
+    # in the scoped/ tree (created by git clone along with the work dir).
     local mount_dest="$project_path"
     local mount_src="$work_dir"
     local scope_path_file
@@ -48,7 +48,7 @@ enumerate_projects() {
                 local gr
                 gr=$(cat "$git_root_file")
                 mount_dest="$gr"
-                mount_src="$session_work_root$gr"
+                mount_src="${work_dir%"/$sp"}"
             fi
         fi
     fi
